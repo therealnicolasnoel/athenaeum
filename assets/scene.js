@@ -81,7 +81,7 @@
   const partProg = compile(`
     in vec3 aPos; in vec3 aRnd; in vec3 aCol;
     uniform float t, aspect, dpr, focal, flow, bass;
-    uniform vec2 cam; uniform float roll, pitch; uniform sampler2D paint; uniform vec2 ptexel;
+    uniform vec2 cam; uniform float roll, pitch; uniform sampler2D paint; uniform vec2 ptexel; uniform float paintOn;
     out vec3 vCol; out vec3 vP; out float vH1, vH2, vPaint;
     float pa(vec2 n){ return textureLod(paint, vec2(n.x*.5 + .5, .5 - n.y*.5), 0.).a; }
     const float PI = 3.14159265;
@@ -100,10 +100,13 @@
       gl_Position = vec4(p.x/z*focal/aspect, p.y/z*focal, 0., 1.);
       if (z < .2) gl_Position = vec4(9.);
       // wet paint pulls nearby particles onto the stroke and lights them up
-      vec2 n = gl_Position.xy, e = ptexel * 6.;
-      float here = pa(n);
-      vec2 grad = vec2(pa(n + vec2(e.x, 0.)) - pa(n - vec2(e.x, 0.)), pa(n + vec2(0., e.y)) - pa(n - vec2(0., e.y)));
-      gl_Position.xy += grad * .05 * (.5 + fract(aRnd.y*13.1));
+      float here = 0.;
+      if (paintOn > .5) {
+        vec2 n = gl_Position.xy, e = ptexel * 6.;
+        here = pa(n);
+        vec2 grad = vec2(pa(n + vec2(e.x, 0.)) - pa(n - vec2(e.x, 0.)), pa(n + vec2(0., e.y)) - pa(n - vec2(0., e.y)));
+        gl_Position.xy += grad * .05 * (.5 + fract(aRnd.y*13.1));
+      }
       vPaint = here;
       float sz = sin(t + length(aPos)) * (bass*.4 + .1) + .1;
       gl_PointSize = dpr * (1.15 + sz * 5.) * clamp(5.5/z, .6, 2.2) * (1. + here*1.2);
@@ -136,7 +139,7 @@
     }`);
 
   // the cloud: a few glowing clusters, two loose arms and a sparse field of stars
-  const N = innerWidth < 760 ? 40000 : 90000, F = 9, data = new Float32Array(N * F);
+  const N = innerWidth < 760 ? 26000 : 60000, F = 9, data = new Float32Array(N * F);
   const R = Math.random, g = () => { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v); };
   const clusters = Array.from({ length: 7 }, (_, i) => ({ c: i ? [g() * 1.7, g() * .45, g() * .9] : [0, 0, 0], s: i ? .22 + R() * .4 : .5 }));
   const pal = [[1, .93, .82, .42], [1, .74, .45, .25], [1, .45, .15, .18], [.7, .8, 1, .15]];
@@ -172,12 +175,9 @@
       gl_Position = vec4(S.x/screen.x*2. - 1., 1. - S.y/screen.y*2., 0., 1.);
     }`, `
     in vec2 vUv; in vec2 vS;
-    uniform sampler2D tex; uniform vec2 texel; uniform float blur, dim, gain, paintAmt; uniform vec3 color; uniform vec4 clip;
+    uniform sampler2D tex, reliefTex; uniform vec2 texel, res; uniform float blur, dim, gain, paintAmt; uniform vec3 color; uniform vec4 clip;
     out vec4 o;
     ${NOISE}
-    // dry-brushed acrylic: streaks along a slightly tilted brush direction, bristle grooves, uneven coverage
-    float brushH(vec2 p){ vec2 q = mat2(.993, -.12, .12, .993) * p;
-      return vn(q*vec2(.018, .32))*.55 + vn(q*vec2(.06, 1.4))*.3 + vn(p*.5)*.15; }
     void main(){
       if (vS.x < clip.x || vS.y < clip.y || vS.x > clip.z || vS.y > clip.w) discard;
       float a;
@@ -191,8 +191,8 @@
       vec3 tc = pow(texture(tex, vUv).rgb, vec3(2.2)) * 1.25;          // run colour, in linear light so orange stays orange after tone mapping
       vec3 c = tc * gain * pow(dim, 2.2);
       if (paintAmt > 0.) {
-        float h = brushH(vS), hx = brushH(vS + vec2(1., 0.)) - h, hy = brushH(vS + vec2(0., 1.)) - h;
-        float lit = dot(normalize(vec3(-hx*7., -hy*7., 1.)), normalize(vec3(-.5, .65, .75)));
+        vec4 rl = texture(reliefTex, vec2(vS.x / res.x, 1. - vS.y / res.y));        // baked dry-brush texture
+        float h = rl.a, lit = rl.b;
         float cover = smoothstep(.18, .5, h + a*.25);                                  // thin paint where the brush skipped
         c *= mix(1., (.62 + .7*h) * (1. + (lit - .72)*2.2), paintAmt);
         a *= mix(1., .35 + .65*cover, paintAmt);
@@ -257,7 +257,7 @@
 
   /* ---------------- 3. lens  4. bloom + finish ---------------- */
   const lensProg = compile(FSV, `
-    in vec2 uv; uniform sampler2D scene, paint; uniform float aspect, pull, wave, waveAmp, edge, stir, phase; uniform vec2 mouse, ptexel; uniform vec3 orange;
+    in vec2 uv; uniform sampler2D scene, paint; uniform float aspect, pull, wave, waveAmp, edge, stir, phase; uniform vec2 mouse, ptexel; uniform vec3 orange; uniform float paintOn;
     out vec4 o;
     ${NOISE}
     float pa(vec2 u){ return texture(paint, vec2(u.x, 1. - u.y)).a; }
@@ -274,9 +274,10 @@
       vec2 off = (dir * (ring - pl - ed) - bulge) / vec2(aspect, 1.);
       // the drawn trail (invisible itself) refracts the scene like a ripple in glass
       vec2 e = ptexel * 1.5;
-      float a = pa(uv);
-      vec2 pg = vec2(pa(uv + vec2(e.x, 0.)) - pa(uv - vec2(e.x, 0.)), pa(uv + vec2(0., e.y)) - pa(uv - vec2(0., e.y)));
-      off -= pg * .035;                                                              // the trail bends what is behind it
+      if (paintOn > .5) {
+        vec2 pg = vec2(pa(uv + vec2(e.x, 0.)) - pa(uv - vec2(e.x, 0.)), pa(uv + vec2(0., e.y)) - pa(uv - vec2(0., e.y)));
+        off -= pg * .035;
+      }                                                              // the trail bends what is behind it
       vec3 col = vec3(texture(scene, uv + off).r, texture(scene, uv + off*1.12).g, texture(scene, uv + off*1.24).b);
       o = vec4(col, 1.);
     }`);
@@ -292,7 +293,34 @@
       o = vec4(acc / wsum, 1.);
     }`);
   const finalProg = compile(FSV, `
-    in vec2 uv; uniform sampler2D lens, b0, b1, b2, b3, b4; uniform vec2 px, res; uniform float strength, exposure; out vec4 o;
+    in vec2 uv; uniform sampler2D lens, b0, b1, b2, b3, b4, reliefTex; uniform vec2 px, res; uniform float strength, exposure; out vec4 o;
+    ${NOISE}
+    vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), 0., 1.); }
+    float rand(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = texture(lens, uv).rgb;
+      float e = smoothstep(.15, .5, abs(uv.y - .5));                               // soften the top and bottom
+      if (e > 0.) { vec3 acc = vec3(0.); float ws = 0.;
+        for (int i = -4; i <= 4; i++) { float w = exp(-float(i*i) / 18.); acc += texture(lens, uv + vec2(0., float(i)*4.*px.y)).rgb * w; ws += w; }
+        c = mix(c, acc / ws, e); }
+      vec3 bl = texture(b0,uv).rgb*.54 + texture(b1,uv).rgb*.62 + texture(b2,uv).rgb*.70 + texture(b3,uv).rgb*.78 + texture(b4,uv).rgb*.86;
+      c += bl * strength / 2.4;
+      c = aces(c * exposure);
+      c = pow(c, vec3(1./1.25));
+      vec4 rl = texture(reliefTex, uv);                                             // baked once per resize
+      float h = rl.g, lit = rl.r;
+      float l = dot(c, vec3(.299,.587,.114));
+      c *= 1. + (lit - .72) * .55;                                                  // raised paint catches the light
+      c += (h - .5) * .022 * (1. - l) + (lit - .72) * .012;                          // dark areas read as painted canvas
+      o = vec4(c, 1.);
+    }`);
+
+
+
+  /* ---------------- baked paint textures (computed once per resize, not every frame) ----------------
+     r,g = acrylic canvas over the whole frame (light, height); b,a = dry-brush strokes for the headline */
+  const reliefProg = compile(FSV, `
+    in vec2 uv; uniform vec2 res; out vec4 o;
     ${NOISE}
     // acrylic paint on canvas: patches of brush streaks in a few directions over canvas tooth
     mat2 R(float a){ return mat2(cos(a), -sin(a), sin(a), cos(a)); }
@@ -305,27 +333,17 @@
       float weave = sin(p.x*.75)*sin(p.y*.75)*.5 + .5;
       return st*.75 + fine*.17 + weave*.08;
     }
-    vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), 0., 1.); }
-    float rand(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float brushH(vec2 p){ vec2 q = mat2(.993, -.12, .12, .993) * p;
+      return vn(q*vec2(.018, .32))*.55 + vn(q*vec2(.06, 1.4))*.3 + vn(p*.5)*.15; }
     void main(){
-      vec3 c = texture(lens, uv).rgb;
-      float e = smoothstep(.15, .5, abs(uv.y - .5));                               // soften the top and bottom
-      if (e > 0.) { vec3 acc = vec3(0.); float ws = 0.;
-        for (int i = -9; i <= 9; i++) { float w = exp(-float(i*i) / 72.); acc += texture(lens, uv + vec2(0., float(i)*2.*px.y)).rgb * w; ws += w; }
-        c = mix(c, acc / ws, e); }
-      vec3 bl = texture(b0,uv).rgb*.54 + texture(b1,uv).rgb*.62 + texture(b2,uv).rgb*.70 + texture(b3,uv).rgb*.78 + texture(b4,uv).rgb*.86;
-      c += bl * strength / 2.4;
-      c = aces(c * exposure);
-      c = pow(c, vec3(1./1.25));
       vec2 p = uv * res;
       float h = relief(p), hx = relief(p + vec2(1., 0.)) - h, hy = relief(p + vec2(0., 1.)) - h;
       float lit = dot(normalize(vec3(-hx*3., -hy*3., 1.)), normalize(vec3(-.55, .6, .75)));
-      float l = dot(c, vec3(.299,.587,.114));
-      c *= 1. + (lit - .72) * .55;                                                  // raised paint catches the light
-      c += (h - .5) * .022 * (1. - l) + (lit - .72) * .012;                          // dark areas read as painted canvas
-      o = vec4(c, 1.);
+      vec2 q = vec2(p.x, res.y - p.y);
+      float bh = brushH(q), bx = brushH(q + vec2(1., 0.)) - bh, by = brushH(q + vec2(0., 1.)) - bh;
+      float blit = dot(normalize(vec3(-bx*7., -by*7., 1.)), normalize(vec3(-.5, .65, .75)));
+      o = vec4(clamp(lit, 0., 1.), h, clamp(blit, 0., 1.), bh);
     }`);
-
 
   /* ---------------- 0. backdrop (work page) ---------------- */
   const backProg = compile(FSV, `
@@ -370,9 +388,9 @@
   gl.bindTexture(gl.TEXTURE_2D, paintTex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const PS = .5;                                       // paint resolution relative to CSS pixels
-  let paintLive = true, lastStroke = -1e9, fadeAcc = 0;
-  const sizePaint = () => { pc.width = Math.ceil(innerWidth * PS); pc.height = Math.ceil(innerHeight * PS); paintLive = true; };
+  const PS = .3;                                       // paint resolution relative to CSS pixels
+  let paintLive = false, lastStroke = -1e9, fadeAcc = 0;
+  const sizePaint = () => { pc.width = Math.ceil(innerWidth * PS); pc.height = Math.ceil(innerHeight * PS); };
   sizePaint(); addEventListener('resize', sizePaint);
   let brush = null;
   const stroke = (x0, y0, x1, y1, v) => {
@@ -490,23 +508,41 @@
   document.querySelectorAll('[data-gl]').forEach(el => addText(el));
 
   /* ---------------- render targets ---------------- */
-  let dpr = 1, sceneT, lensT, mips = [], tmps = [];
+  // the scene renders at up to 1.5x (1.25x on phones) and steps down by itself if frames run slow
+  let dpr = 1, quality = 1, sceneT, lensT, reliefT, mips = [], tmps = [];
   const resize = () => {
-    dpr = Math.min(devicePixelRatio, innerWidth < 760 ? 1.5 : 2);
+    dpr = Math.min(devicePixelRatio, innerWidth < 760 ? 1.25 : 1.5) * quality;
     cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
     [sceneT, lensT, ...mips, ...tmps].forEach(freeTarget); mips = []; tmps = [];
     sceneT = makeTarget(cv.width, cv.height); lensT = makeTarget(cv.width, cv.height);
     let w = cv.width >> 1, h = cv.height >> 1;
     for (let i = 0; i < 5; i++) { mips.push(makeTarget(Math.max(1, w), Math.max(1, h))); tmps.push(makeTarget(Math.max(1, w), Math.max(1, h))); w >>= 1; h >>= 1; }
+    // bake the paint textures at CSS-pixel size
+    if (reliefT) { gl.deleteTexture(reliefT.tex); gl.deleteFramebuffer(reliefT.fb); }
+    const rt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, rt);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, innerWidth, innerHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const rfb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, rfb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rt, 0);
+    reliefT = { tex: rt, fb: rfb, w: innerWidth, h: innerHeight };
+    bindTarget(reliefT); gl.disable(gl.BLEND); gl.useProgram(reliefProg); gl.uniform2f(reliefProg.u('res'), innerWidth, innerHeight); fullscreen();
   };
   addEventListener('resize', resize); resize();
 
   /* ---------------- frame ---------------- */
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FG = parseColor(getComputedStyle(document.documentElement).getPropertyValue('--fg-rgb') || '213,209,199');
-  let last = performance.now(), T = 0;
+  let last = performance.now(), T = 0; const perf = { ema: 1 / 60, t: -2, last: performance.now() };
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now; T += still ? 0 : dt;
+    // adaptive quality: if frames average slower than ~45 fps for 2 s, render at a lower resolution
+    const raw = (now - perf.last) / 1000; perf.last = now;
+    if (raw < .25) { perf.ema = perf.ema * .95 + raw * .05; perf.t += raw; }       // ignore throttled/background frames
+    if (perf.t > 2 && !document.hidden) {
+      if (perf.ema > 1 / 45 && quality > .55) { quality *= .8; resize(); }
+      else if (perf.ema < 1 / 58 && quality < 1) { quality = Math.min(1, quality / .8); resize(); }
+      perf.t = 0;
+    }
     runTweens(dt);
     const st = window.Scene.stage || {};
 
@@ -552,11 +588,11 @@
     if (paintLive) {
       fadeAcc += dt;
       if (fadeAcc > .09) { fadeAcc = 0; px2.globalCompositeOperation = 'destination-out'; px2.fillStyle = 'rgba(0,0,0,.05)'; px2.fillRect(0, 0, pc.width, pc.height); px2.globalCompositeOperation = 'source-over'; }
-      if (now - lastStroke > 14000) { px2.clearRect(0, 0, pc.width, pc.height); }
+      if (now - lastStroke > 6000) { px2.clearRect(0, 0, pc.width, pc.height); }
       gl.bindTexture(gl.TEXTURE_2D, paintTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pc);
-      if (now - lastStroke > 14000) paintLive = false;
+      if (now - lastStroke > 6000) paintLive = false;
     }
 
     // ---- scene ----
@@ -588,7 +624,7 @@
       .forEach(([n, v]) => gl.uniform1f(partProg.u(n), v));
     gl.uniform2f(partProg.u('cam'), C.cx, C.cy);
     gl.uniform3f(partProg.u('duoA'), 1, .42, .1); gl.uniform3f(partProg.u('duoB'), 1, .78, .42);
-    gl.uniform1i(partProg.u('paint'), 1); gl.uniform2f(partProg.u('ptexel'), 1 / pc.width, 1 / pc.height);
+    gl.uniform1i(partProg.u('paint'), 1); gl.uniform1f(partProg.u('paintOn'), paintLive ? 1 : 0); gl.uniform2f(partProg.u('ptexel'), 1 / pc.width, 1 / pc.height);
     gl.drawArrays(gl.POINTS, 0, N);
 
     // ---- constellation: project the stars with the cloud's own camera ----
@@ -641,7 +677,7 @@
     gl.useProgram(textProg); gl.bindVertexArray(quadVAO);
     gl.uniform2f(textProg.u('screen'), innerWidth, innerHeight);
     gl.uniform1f(textProg.u('focal'), 1400);
-    gl.uniform1i(textProg.u('tex'), 0);
+    gl.uniform1i(textProg.u('tex'), 0); useTex(2, reliefT.tex); gl.uniform1i(textProg.u('reliefTex'), 2); gl.uniform2f(textProg.u('res'), innerWidth, innerHeight);
     for (const t of texts) {
       if (!t.el.isConnected) continue;
       const r = t.el.getBoundingClientRect();
@@ -671,7 +707,7 @@
     // ---- lens ----
     bindTarget(lensT); gl.useProgram(lensProg); useTex(0, sceneT.tex);
     gl.uniform1i(lensProg.u('scene'), 0); useTex(1, paintTex); gl.uniform1i(lensProg.u('paint'), 1);
-    gl.uniform2f(lensProg.u('ptexel'), 1 / pc.width, 1 / pc.height); gl.uniform3fv(lensProg.u('orange'), ORANGE);
+    gl.uniform2f(lensProg.u('ptexel'), 1 / pc.width, 1 / pc.height); gl.uniform3fv(lensProg.u('orange'), ORANGE); gl.uniform1f(lensProg.u('paintOn'), paintLive ? 1 : 0);
     [['aspect', aspect], ['pull', L.pull], ['wave', L.wave], ['waveAmp', L.waveAmp], ['edge', L.edge], ['stir', L.stir], ['phase', L.phase]].forEach(([n, v]) => gl.uniform1f(lensProg.u(n), v));
     gl.uniform2f(lensProg.u('mouse'), L.mx, L.my);
     fullscreen();
@@ -695,7 +731,7 @@
     mips.forEach((m, i) => { useTex(i + 1, m.tex); gl.uniform1i(finalProg.u('b' + i), i + 1); });
     gl.uniform2f(finalProg.u('px'), 1 / cv.width, 1 / cv.height);
     gl.uniform1f(finalProg.u('strength'), .68); gl.uniform1f(finalProg.u('exposure'), 1.05);
-    gl.uniform2f(finalProg.u('res'), innerWidth, innerHeight);
+    gl.uniform2f(finalProg.u('res'), innerWidth, innerHeight); useTex(6, reliefT.tex); gl.uniform1i(finalProg.u('reliefTex'), 6);
     fullscreen();
 
     requestAnimationFrame(frame);
