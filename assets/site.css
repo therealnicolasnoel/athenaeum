@@ -130,13 +130,6 @@ h1 .aka { display:block; font-family:var(--mono); font-weight:400; font-size:13p
 /* ---------- extras ---------- */
 .tl { top:24px; left:20px; line-height:1.6; }
 #progress { position:fixed; top:0; left:0; right:0; height:1px; background:var(--accent); transform-origin:left; transform:scaleX(0); z-index:60; }
-.custom-cursor, .custom-cursor a, .custom-cursor button { cursor:none; }
-#cur, #ring { position:fixed; top:0; left:0; z-index:100; pointer-events:none; border-radius:50%; }
-#cur { width:6px; height:6px; margin:-3px 0 0 -3px; background:var(--accent); }
-#ring { width:34px; height:34px; margin:-17px 0 0 -17px; border:1px solid rgba(233,230,223,.35); transition:width .3s, height .3s, margin .3s, border-color .3s, background .3s; }
-#ring.hov { width:64px; height:64px; margin:-32px 0 0 -32px; border-color:var(--accent); background:rgba(255,106,26,.06); }
-#ring.down { width:24px; height:24px; margin:-12px 0 0 -12px; }
-html:not(.custom-cursor) #cur, html:not(.custom-cursor) #ring { display:none; }
 
 /* glowing headings: bloom + coloured fringe + 3D tilt, driven by site.js */
 .glow { --rx:0deg; --ry:0deg; --cx:0px; --cy:0px; --g:.4; color:#f6f3ec;
@@ -179,7 +172,6 @@ body[data-page="main"] .chrome.bl, body[data-page="main"] .chrome.br,
 body[data-page="main"] .side, body[data-page="main"] #sound { display:none; }
 nav.top a.on { color:var(--accent); }
 #clock { color:var(--accent); } #clock .dim { color:var(--dim); }
-#ring { border-color:rgba(255,106,26,.45); }
 ::selection { background:var(--accent); color:#070707; }
 .lede { color:#d5d1c7; }
 
@@ -196,9 +188,7 @@ nav.top a.on { color:var(--accent); }
 .star-label.on { opacity:1; }
 .star-label b { display:block; font-family:var(--display); font-weight:400; font-size:22px; letter-spacing:-.01em; color:#fffaeb; }
 .star-label span { display:block; margin-top:4px; font-family:var(--label); font-stretch:125%; font-size:9px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
-html.on-star #ring { width:64px; height:64px; margin:-32px 0 0 -32px; border-color:var(--accent); background:rgba(255,106,26,.06); }
 html.on-star, html.on-star * { cursor:pointer; }
-html.painting #ring { width:14px; height:14px; margin:-7px 0 0 -7px; border-color:var(--accent); background:var(--accent); }
 html.painting { user-select:none; -webkit-user-select:none; }
 body[data-page="main"] { user-select:none; -webkit-user-select:none; touch-action:none; }
 

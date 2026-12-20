@@ -109,31 +109,21 @@ addEventListener('pointermove', e => { P.x = e.clientX; P.y = e.clientY; });
   loop();
 })();
 
-/* ---------- small extras: cursor, magnetic links, scroll line ---------- */
+/* ---------- small extras: magnetic nav links, scroll line ---------- */
 (() => {
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="progress"></div>
-    <div id="cur"></div><div id="ring"></div>`);
+    <div id="progress"></div>`);
   // scroll progress hairline
   const prog = document.getElementById('progress');
   const onScroll = () => { const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  document.documentElement.classList.add('custom-cursor');
-  // cursor: a dot that follows exactly, a ring that trails and grows over anything clickable
-  const cur = document.getElementById('cur'), ring = document.getElementById('ring');
-  let x = -100, y = -100, rx = -100, ry = -100;
+  let x = -100, y = -100;
   addEventListener('mousemove', e => { x = e.clientX; y = e.clientY; });
-  document.addEventListener('mouseover', e => ring.classList.toggle('hov', !!e.target.closest('a, button')));
-  document.addEventListener('mousedown', () => ring.classList.add('down'));
-  document.addEventListener('mouseup', () => ring.classList.remove('down'));
   // magnetic: links and buttons lean toward the cursor
   const mags = [...document.querySelectorAll('nav.top a')].map(el => ({ el, x: 0, y: 0 }));
   const loop = () => {
-    rx += (x - rx) * .18; ry += (y - ry) * .18;
-    cur.style.transform = `translate(${x}px, ${y}px)`;
-    ring.style.transform = `translate(${rx}px, ${ry}px)`;
     for (const m of mags) {
       const r = m.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * .5 + 50;
