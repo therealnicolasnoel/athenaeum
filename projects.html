@@ -6,7 +6,7 @@
 <title>Projects · yourname</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Michroma&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=8">
+<link rel="stylesheet" href="assets/site.css?v=9">
 <style>
   /* Projects page: an endless list of project titles, drawn in the WebGL scene.
      Hover one: the others blur, and the stage behind fills with that project's image,
@@ -14,7 +14,8 @@
   body[data-page="projects"] { overflow:hidden; }
   .wlist { position:fixed; inset:0; z-index:10; overflow:hidden; touch-action:none; }
   .wtrack { position:absolute; left:0; right:0; top:0; will-change:transform; }
-  .wrow { display:block; text-align:center; padding:0 4vw; cursor:pointer; }
+  .wrow { display:block; text-align:center; padding:0 4vw; pointer-events:none; }   /* only the title itself is hoverable/clickable */
+  .wrow .wtitle { pointer-events:auto; cursor:pointer; }
   .wrow .mask { margin:0 auto; padding:.06em .15em .06em; }
   .wtitle { font-family:var(--display); font-weight:340; white-space:nowrap;
     font-size:calc(var(--size, 6.4vw) * var(--fit, 1)); line-height:1.02; letter-spacing:-.025em; color:var(--fg); }
@@ -32,8 +33,8 @@
   <div class="wlist" id="wlist"><div class="wtrack" id="wtrack"></div></div>
 </main>
 <div class="label" id="label"></div>
-<script src="assets/site.js?v=8"></script>
-<script src="assets/scene.js?v=8"></script>
+<script src="assets/site.js?v=9"></script>
+<script src="assets/scene.js?v=9"></script>
 <script>
 (() => {
   const projects = SITE.projects, n = projects.length;
@@ -133,9 +134,11 @@
     label.textContent = projects[i].kind || ''; label.classList.add('on');
     Scene.setBackdrop(artFor(i));
   };
-  list.addEventListener('pointerover', e => { const r = e.target.closest('.wrow'); if (r && !drag?.moved) setHover(+r.dataset.i); });
-  list.addEventListener('pointerout', e => { if (!e.relatedTarget || !e.relatedTarget.closest('.wrow')) setHover(-1); });
-  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
+  list.addEventListener('pointerover', e => { const t = e.target.closest('.wtitle'); if (t && !drag?.moved) setHover(+t.closest('.wrow').dataset.i); });
+  list.addEventListener('pointerout', e => { if (e.target.closest('.wtitle') && !e.relatedTarget?.closest?.('.wtitle')) setHover(-1); });
+  let inside = false;
+  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; inside = true; });
+  document.addEventListener('pointerleave', () => { inside = false; setHover(-1); });
 
   // ---- entrance: rows slide up, nearest to the centre first ----
   setTimeout(() => {
@@ -154,6 +157,11 @@
     Scene.stage.vel = (pos - lastPos) / Math.max(dt, .001); lastPos = pos;
     Scene.stage.heat = hovered >= 0 ? .3 : 0; Scene.stage.scroll = pos;
     track.style.transform = `translate3d(0, ${(innerHeight / 2 - rowH / 2 - setH - wrapped).toFixed(2)}px, 0)`;
+    // the list can slide under a still cursor: re-check what is under it while it moves
+    if (Math.abs(Scene.stage.vel) > 1 && !drag?.moved && inside) {
+      const t = document.elementFromPoint(mx, my)?.closest('.wtitle');
+      setHover(t ? +t.closest('.wrow').dataset.i : -1);
+    }
     lx = damp(lx, mx + 18, 12, dt); ly = damp(ly, my + 18, 12, dt);
     label.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
     requestAnimationFrame(loop);
