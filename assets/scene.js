@@ -474,7 +474,8 @@
       float core = exp(-d*260.)*3. + exp(-d*40.)*.45;
       float spikes = (exp(-abs(r.x)*90.)*exp(-abs(r.y)*9.) + exp(-abs(r.y)*90.)*exp(-abs(r.x)*9.)) * (.7 + vHl) * vK;
       vec3 c = mix(vec3(1., .9, .78), orange*1.6, .25 + .75*vHl);
-      o = vec4(c * (core + spikes) * vA, 1.);
+      float glow = min(core + spikes, 1.4 + .6*vHl);                  // brightness ceiling, a little higher when hovered
+      o = vec4(c * glow * min(vA, 1.), 1.);
     }`);
   const lineProg = compile(`
     in vec3 aL; out float vA;
@@ -667,7 +668,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lv), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLES, 0, lv.length / 3);
       const sv = [];
-      for (const st2 of stars) sv.push(st2.nx, st2.ny, st2.a * (st2.major ? 1 : .45) * (.75 + .25 * Math.sin(T * 1.7 + st2.tw)) * Math.min(1.4, 6.5 / st2.z), st2.hl, st2.major ? 1 : 0);
+      for (const st2 of stars) sv.push(st2.nx, st2.ny, st2.a * (st2.major ? .8 : .4) * (.6 + .25 * Math.sin(T * 1.7 + st2.tw)) * Math.min(1.1, 6.5 / st2.z), st2.hl, st2.major ? 1 : 0);
       gl.useProgram(starProg); gl.uniform1f(starProg.u('dpr'), dpr); gl.uniform3fv(starProg.u('orange'), ORANGE); gl.bindVertexArray(starVAO);
       gl.bindBuffer(gl.ARRAY_BUFFER, starBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sv), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.POINTS, 0, stars.length);   // 5 floats per star
