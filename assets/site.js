@@ -6,17 +6,18 @@
 const SITE = {
   name: 'yourname',
   // Your projects: used by the constellation on the main page and the list on the work page.
-  //   title, kind = label beside the cursor, img = (optional) background image on the work page,
+  //   title, kind = short label beside the cursor (and under the star), img = (optional) background image on the work page,
   //   href = (optional) link to the project
   projects: [
-    { title: 'Project one',   kind: 'installation' },
-    { title: 'Project two',   kind: 'web experience' },
-    { title: 'Project three', kind: 'real-time visuals' },
-    { title: 'Project four',  kind: 'installation' },
-    { title: 'Project five',  kind: 'research' },
-    { title: 'Project six',   kind: 'web experience' },
-    { title: 'Project seven', kind: 'real-time visuals' },
-    { title: 'Project eight', kind: 'research' },
+    // Placeholder names, after works of art. Replace with your own.
+    { title: 'Sistine',    kind: 'public installation' },
+    { title: 'Galilee',    kind: 'creative technology' },
+    { title: 'Primavera',  kind: 'climate & cities' },
+    { title: 'Meninas',    kind: 'interactive portrait' },
+    { title: 'Nymphéas',   kind: 'generative landscape' },
+    { title: 'Guernica',   kind: 'civic storytelling' },
+    { title: 'Arnolfini',  kind: 'venture & studio' },
+    { title: 'Nighthawks', kind: 'research' },
   ],
 };
 window.SITE = SITE;
@@ -28,7 +29,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 <canvas id="field"></canvas><div class="vignette"></div>
 <div class="page-fade on"></div>
 <nav class="top mono">
-  <span class="pill"><a href="index.html" data-p="main">main</a><a href="work.html" data-p="work">work</a></span>
+  <span class="pill"><a href="index.html" data-p="main">main</a><a href="projects.html" data-p="projects">projects</a></span>
 </nav>`);
 document.querySelector(`nav.top a[data-p="${page}"]`)?.classList.add('on');
 

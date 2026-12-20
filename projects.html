@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Work · yourname</title>
+<title>Projects · yourname</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Michroma&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=7">
 <style>
-  /* Work page: an endless list of project titles, drawn in the WebGL scene.
+  /* Projects page: an endless list of project titles, drawn in the WebGL scene.
      Hover one: the others blur, and the stage behind fills with that project's image,
      which the particles and the lens keep distorting. Projects live in SITE.projects (assets/site.js). */
-  body[data-page="work"] { overflow:hidden; }
+  body[data-page="projects"] { overflow:hidden; }
   .wlist { position:fixed; inset:0; z-index:10; overflow:hidden; touch-action:none; }
   .wtrack { position:absolute; left:0; right:0; top:0; will-change:transform; }
   .wrow { display:block; text-align:center; padding:0 4vw; cursor:pointer; }
@@ -27,13 +27,13 @@
   .label.on { opacity:1; }
 </style>
 </head>
-<body data-page="work">
+<body data-page="projects">
 <main>
   <div class="wlist" id="wlist"><div class="wtrack" id="wtrack"></div></div>
 </main>
 <div class="label" id="label"></div>
-<script src="assets/site.js"></script>
-<script src="assets/scene.js"></script>
+<script src="assets/site.js?v=7"></script>
+<script src="assets/scene.js?v=7"></script>
 <script>
 (() => {
   const projects = SITE.projects, n = projects.length;
@@ -121,7 +121,7 @@
   });
   list.addEventListener('click', e => { if (drag && drag.moved > 8) e.preventDefault(); }, true);
 
-  // arriving from a star on the main page: work.html#3 centres project three
+  // arriving from a star on the main page: projects.html#3 centres project three
   const fromHash = parseInt(location.hash.slice(1)) - 1;
 
   // ---- hover: other rows blur, the stage fills with the project's image ----

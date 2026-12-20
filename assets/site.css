@@ -39,7 +39,7 @@ nav.top { position:fixed; top:18px; left:0; right:0; z-index:20; display:flex; j
 nav.top .pill { pointer-events:auto; display:flex; gap:36px; }
 nav.top .pill a { padding:6px 0; transition:opacity .2s; }
 nav.top a { opacity:.55; transition:opacity .2s; } nav.top a:hover, nav.top a.on { opacity:1; }
-nav.top a.on::before { content:'● '; color:var(--accent); }
+nav.top a.on::before { content:none; }
 .side { position:fixed; top:50%; z-index:20; writing-mode:vertical-rl; color:var(--dim); font-size:10px; }
 .side.l { left:20px; transform:translateY(-50%) rotate(180deg); } .side.r { right:20px; transform:translateY(-50%); }
 #sound { font-family:var(--mono); font-size:11px; background:none; border:0; color:var(--dim); cursor:pointer; writing-mode:vertical-rl; position:fixed; right:20px; bottom:110px; z-index:20; }
