@@ -462,7 +462,7 @@
   }
   function openStar(i) {
     document.querySelector('.page-fade')?.classList.add('on');
-    setTimeout(() => location.href = `projects.html#${i + 1}`, 420);
+    setTimeout(() => location.href = `index.html#${i + 1}`, 420);
   }
   const starProg = compile(`
     in vec4 aS; in float aK; out float vHl, vA, vK;

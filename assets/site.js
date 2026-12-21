@@ -29,7 +29,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 <canvas id="field"></canvas><div class="vignette"></div>
 <div class="page-fade on"></div>
 <nav class="top mono">
-  <span class="pill"><a href="index.html" data-p="main">main</a><a href="projects.html" data-p="projects">projects</a></span>
+  <span class="pill"><a href="index.html" data-p="projects">projects</a></span>
 </nav>`);
 document.querySelector(`nav.top a[data-p="${page}"]`)?.classList.add('on');
 
